@@ -1,0 +1,2147 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tiana CIP App — POS, Member/VIP & Backup</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2canvas for Save to Photo (PNG Export) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Google Fonts: Noto Sans Myanmar / Padauk & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Myanmar:wght@400;500;600;700;800&family=Padauk:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans Myanmar', 'Padauk', 'Inter', sans-serif;
+            background-color: #fbf8f9;
+            color: #1f2937;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .num-font {
+            font-family: 'Inter', 'Noto Sans Myanmar', sans-serif;
+        }
+        /* Ergonomic, tactile buttons (>= 48px touch target) */
+        .btn-tactile {
+            min-height: 48px;
+            transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+            user-select: none;
+            cursor: pointer;
+        }
+        .btn-tactile:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f5ebef;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #be185d;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
+
+    <!-- Hidden File Input for JSON Restore -->
+    <input type="file" id="backup-file-input" accept=".json,application/json" class="hidden" onchange="handleBackupFileSelected(event)">
+
+    <!-- =========================================================
+         TOP HEADER: LOGO CUSTOMIZATION & QUICK BACKUP/RESTORE
+         ========================================================= -->
+    <header class="bg-gradient-to-r from-rose-950 via-rose-900 to-pink-900 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Shop Logo & Brand Title -->
+            <div class="flex items-center gap-3.5">
+                <div class="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-white/15 border-2 border-amber-300/40 flex items-center justify-center overflow-hidden shadow-inner shrink-0">
+                    <!-- Default Tiana Emblem -->
+                    <svg id="header-default-logo" class="w-8 h-8 sm:w-9 sm:h-9 text-amber-300" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="2.5"/>
+                        <path d="M20 22H44M32 22V46M24 46H40" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+                        <circle cx="32" cy="14" r="2.8" fill="currentColor"/>
+                    </svg>
+                    <img id="header-custom-logo" src="" alt="Tiana CIP Logo" class="hidden w-full h-full object-cover">
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-wide text-white">Tiana CIP</h1>
+                        <span class="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold">POS</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-rose-200 font-medium">Member (10%) • VIP (15% / မွေးလ 20% ၁ ကြိမ်)</p>
+                </div>
+            </div>
+
+            <!-- Quick Header Controls: Logo & Backup / Restore -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Logo Upload -->
+                <label for="logo-file-input" class="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-xs sm:text-sm font-bold text-white shadow-sm">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <span>Logo ပြောင်းရန်</span>
+                </label>
+                <input type="file" id="logo-file-input" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
+
+                <button id="reset-logo-btn" onclick="resetShopLogo()" class="hidden btn-tactile px-3 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 border border-rose-400/40 text-xs font-bold text-rose-100">
+                    မူလ Logo
+                </button>
+
+                <!-- Quick Export Backup Button -->
+                <button type="button" onclick="exportBackupJSON()" class="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/50 text-xs sm:text-sm font-extrabold text-white shadow-sm">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    <span>Backup သိမ်းမည်</span>
+                </button>
+
+                <!-- Quick Import / Restore Button -->
+                <button type="button" onclick="triggerRestorePicker()" class="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs sm:text-sm font-extrabold shadow-sm">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    <span>ပြန်တင်မည်</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Primary Navigation Tabs -->
+        <nav class="bg-rose-950/75 border-t border-white/10">
+            <div class="max-w-7xl mx-auto px-3 py-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button onclick="switchTab('pos')" id="nav-btn-pos" class="btn-tactile flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm sm:text-base bg-white text-rose-950 shadow-md">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    <span>ဘောင်ချာဖွင့်ရန်</span>
+                </button>
+                <button onclick="switchTab('customers')" id="nav-btn-customers" class="btn-tactile flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm sm:text-base bg-white/10 text-white hover:bg-white/20">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    <span>Customers (အဖွဲ့ဝင်များ)</span>
+                </button>
+                <button onclick="switchTab('revenue')" id="nav-btn-revenue" class="btn-tactile flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm sm:text-base bg-white/10 text-white hover:bg-white/20">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    <span>ဝင်ငွေမှတ်တမ်း</span>
+                </button>
+                <button onclick="switchTab('staff')" id="nav-btn-staff" class="btn-tactile flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm sm:text-base bg-white/10 text-white hover:bg-white/20">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+                    <span>Staff & Backup</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+        <!-- =========================================================
+             VIEW 1: POS & AUTO-CALCULATING VOUCHER BUILDER
+             ========================================================= -->
+        <section id="view-pos" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                <!-- Left Side (7 Columns): Customer, Staff & Service Note Entry -->
+                <div class="lg:col-span-7 space-y-6">
+
+                    <!-- Step 1: Customer & Staff Selection -->
+                    <div class="bg-white rounded-3xl shadow-sm border border-rose-100 p-5 sm:p-6 space-y-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rose-100 pb-3.5">
+                            <h2 class="text-lg font-extrabold text-rose-950 flex items-center gap-2.5">
+                                <span class="w-7 h-7 rounded-full bg-rose-700 text-white text-sm flex items-center justify-center font-bold">၁</span>
+                                <span>Customer နှင့် Staff ရွေးချယ်ရန်</span>
+                            </h2>
+                            <button type="button" onclick="openCustomerModal()" class="btn-tactile px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-sm font-bold flex items-center gap-1.5">
+                                <span>+ Customer အသစ်ထည့်မည်</span>
+                            </button>
+                        </div>
+
+                        <div class="space-y-4">
+                            <!-- Searchable / Filterable Customer Selector -->
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="block text-sm font-bold text-gray-700">Customer ရွေးချယ်ပါ *</label>
+                                    <span class="text-xs font-bold text-gray-400">Walk-in (0%) သို့မဟုတ် Member/VIP</span>
+                                </div>
+                                <input type="text" id="pos-customer-filter" oninput="refreshPOSControls()" placeholder="🔍 အမည် သို့မဟုတ် ဖုန်းနံပါတ်ဖြင့် အမြန်ရှာရန်..." class="w-full min-h-[44px] px-4 py-2 mb-2 rounded-xl border border-gray-200 focus:border-rose-500 focus:outline-none bg-gray-50 text-sm font-bold text-gray-800">
+                                <select id="pos-customer-select" onchange="recalculatePOS()" class="w-full min-h-[50px] px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none bg-white text-base font-bold text-gray-900">
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+
+                            <!-- Tactile Staff Selection Buttons -->
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="block text-sm font-bold text-gray-700">ဝန်ဆောင်မှုပေးသူ Staff ရွေးချယ်ရန် *</label>
+                                    <button type="button" onclick="switchTab('staff')" class="text-xs font-extrabold text-rose-700 hover:underline">+ Staff အသစ်ထည့်ရန်</button>
+                                </div>
+                                <div id="pos-staff-buttons" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                    <!-- Populated by JS -->
+                                </div>
+                            </div>
+
+                            <!-- Voucher Date -->
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1.5">ရက်စွဲ (Date) *</label>
+                                <input type="date" id="pos-date-input" onchange="recalculatePOS()" class="num-font w-full min-h-[50px] px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none bg-white text-base font-bold text-gray-900">
+                            </div>
+                        </div>
+
+                        <!-- Live Membership & Discount Status Banner -->
+                        <div id="pos-discount-banner" class="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Service Note Entry (NO Preset Service Options) -->
+                    <div class="bg-white rounded-3xl shadow-sm border border-rose-100 p-5 sm:p-6 space-y-5">
+                        <div class="border-b border-rose-100 pb-3.5">
+                            <h2 class="text-lg font-extrabold text-rose-950 flex items-center gap-2.5">
+                                <span class="w-7 h-7 rounded-full bg-rose-700 text-white text-sm flex items-center justify-center font-bold">၂</span>
+                                <span>ဝန်ဆောင်မှု မှတ်စု (Service Note) ရေးသွင်းရန်</span>
+                            </h2>
+                            <p class="text-xs text-gray-500 font-bold mt-1">Service Note နှင့် ကျသင့်ငွေ (Ks) ရိုက်ထည့်လိုက်သည်နှင့် ညာဘက်တွင် အလိုအလျောက် တွက်ချက်ပေးပါမည်</p>
+                        </div>
+
+                        <!-- Dynamic Service Note Rows Container -->
+                        <div id="service-note-rows" class="space-y-3.5">
+                            <!-- Populated by JS -->
+                        </div>
+
+                        <!-- Add Another Service Note Line Button -->
+                        <div>
+                            <button type="button" onclick="addServiceNoteRow()" class="btn-tactile w-full sm:w-auto px-5 py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-900 border-2 border-dashed border-rose-300 font-extrabold text-sm flex items-center justify-center gap-2">
+                                <svg class="w-5 h-5 text-rose-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                                <span>+ အကြောင်းအရာထပ်ထည့်ရန်</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Side (5 Columns): Payment Method & Real-Time Auto-Calculation -->
+                <div class="lg:col-span-5">
+                    <div class="bg-white rounded-3xl shadow-md border-2 border-rose-200 p-5 sm:p-6 sticky top-28 space-y-5">
+                        <div class="flex items-center justify-between border-b border-rose-100 pb-3.5">
+                            <h2 class="text-lg font-extrabold text-rose-950 flex items-center gap-2.5">
+                                <span class="w-7 h-7 rounded-full bg-rose-700 text-white text-sm flex items-center justify-center font-bold">၃</span>
+                                <span>ငွေပေးချေမှု နှင့် ဘောင်ချာတွက်ချက်မှု</span>
+                            </h2>
+                            <button type="button" onclick="resetServiceNoteRows()" class="btn-tactile px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold">
+                                အသစ်ပြန်စမည်
+                            </button>
+                        </div>
+
+                        <!-- Payment Method: ONLY 2 Options (KBZ Pay & Cash) -->
+                        <div>
+                            <label class="block text-sm font-extrabold text-gray-800 mb-2.5">ငွေပေးချေမှုနည်းလမ်း (Payment Method) *</label>
+                            <div class="grid grid-cols-2 gap-3" id="payment-method-group">
+                                <button type="button" onclick="selectPaymentMethod('KBZ Pay')" data-pay="KBZ Pay" class="pay-btn btn-tactile py-3.5 px-4 rounded-2xl border-2 border-blue-600 bg-blue-50 text-blue-950 font-extrabold text-base flex items-center justify-center gap-2 shadow-xs">
+                                    <span class="w-3 h-3 rounded-full bg-blue-600"></span>
+                                    <span>KBZ Pay</span>
+                                </button>
+                                <button type="button" onclick="selectPaymentMethod('Cash')" data-pay="Cash" class="pay-btn btn-tactile py-3.5 px-4 rounded-2xl border-2 border-gray-200 bg-white text-gray-700 font-bold text-base flex items-center justify-center gap-2">
+                                    <span class="w-3 h-3 rounded-full bg-gray-300"></span>
+                                    <span>Cash</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Live Summary of Typed Service Notes -->
+                        <div class="bg-gray-50 rounded-2xl p-3.5 border border-gray-200 space-y-2">
+                            <div class="text-xs font-extrabold text-gray-500 uppercase tracking-wider">ဝန်ဆောင်မှု အကျဉ်းချုပ်</div>
+                            <div id="live-notes-preview" class="space-y-1.5 text-sm">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Real-Time Auto Calculation Breakdown -->
+                        <div class="bg-rose-50/90 rounded-2xl p-4 border border-rose-200 space-y-3">
+                            <div class="flex justify-between items-center text-sm font-bold text-gray-700">
+                                <span>စုစုပေါင်း (Subtotal)</span>
+                                <span id="summary-subtotal" class="num-font text-base text-gray-900">0 Ks</span>
+                            </div>
+                            <div class="flex justify-between items-center text-sm font-bold text-emerald-700">
+                                <span id="summary-discount-label">လျှော့ဈေး (10%)</span>
+                                <span id="summary-discount-amt" class="num-font text-base">- 0 Ks</span>
+                            </div>
+                            <div class="border-t-2 border-dashed border-rose-200 pt-3 flex justify-between items-center">
+                                <span class="text-base font-extrabold text-rose-950">ကျသင့်ငွေ (Net Total)</span>
+                                <span id="summary-net-total" class="num-font text-2xl font-extrabold text-rose-800">0 Ks</span>
+                            </div>
+                        </div>
+
+                        <!-- Issue Voucher CTA -->
+                        <button type="button" onclick="issueVoucher()" class="btn-tactile w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-rose-700 to-pink-700 hover:from-rose-800 hover:to-pink-800 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-rose-900/25 flex items-center justify-center gap-2.5">
+                            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span>ဘောင်ချာထုတ်မည် & သိမ်းမည်</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             VIEW 2: CUSTOMERS MANAGEMENT (WITH TWO-STEP DELETE MODAL)
+             ========================================================= -->
+        <section id="view-customers" class="hidden space-y-6">
+            <!-- Header & Add Customer -->
+            <div class="bg-white rounded-3xl shadow-sm border border-rose-100 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-rose-950">Customers (အဖွဲ့ဝင်များ)</h2>
+                    <p class="text-sm text-gray-600 mt-0.5">Member (10% အမြဲတမ်း) • VIP (15% အမြဲတမ်း + မွေးလတွင် 20% တစ်နှစ် ၁ ကြိမ်)</p>
+                </div>
+                <button type="button" onclick="openCustomerModal()" class="btn-tactile px-5 py-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-base shadow-md flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    <span>Customer အသစ်ထည့်မည်</span>
+                </button>
+            </div>
+
+            <!-- Search & Tier Filter -->
+            <div class="bg-white rounded-2xl shadow-sm border border-rose-100 p-4 flex flex-col sm:flex-row gap-3">
+                <input type="text" id="customer-search-box" oninput="renderCustomers()" placeholder="အမည် သို့မဟုတ် ဖုန်းနံပါတ်ဖြင့် ရှာဖွေရန်..." class="flex-1 min-h-[48px] px-4 py-2.5 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none text-sm font-bold">
+                <div class="grid grid-cols-3 gap-2 sm:w-80">
+                    <button type="button" onclick="setCustomerTierFilter('ALL')" id="filter-tier-ALL" class="btn-tactile px-3 py-2.5 rounded-xl font-bold text-sm bg-rose-800 text-white">အားလုံး</button>
+                    <button type="button" onclick="setCustomerTierFilter('Member')" id="filter-tier-Member" class="btn-tactile px-3 py-2.5 rounded-xl font-bold text-sm bg-gray-100 text-gray-700">Member</button>
+                    <button type="button" onclick="setCustomerTierFilter('VIP')" id="filter-tier-VIP" class="btn-tactile px-3 py-2.5 rounded-xl font-bold text-sm bg-gray-100 text-gray-700">VIP</button>
+                </div>
+            </div>
+
+            <!-- Customers Grid -->
+            <div id="customers-list-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- =========================================================
+             VIEW 3: DAY-BY-DAY SEPARATED DAILY INCOME RECORDS
+             ========================================================= -->
+        <section id="view-revenue" class="hidden space-y-6">
+            <!-- Header & Date Filter -->
+            <div class="bg-white rounded-3xl shadow-sm border border-rose-100 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-rose-950">ဝင်ငွေမှတ်တမ်း (Daily Income)</h2>
+                    <p class="text-sm text-gray-600 mt-0.5">နေ့ရက်တစ်ရက်နှင့်တစ်ရက် သီးသန့်ခွဲခြားဖော်ပြပေးထားပြီး ဘောင်ချာတိုင်းကို ပုံအဖြစ်ပြန်သိမ်းနိုင်ပါသည်</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <input type="date" id="revenue-date-filter" onchange="renderDailyRevenue()" class="num-font min-h-[48px] px-4 py-2.5 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none text-sm font-bold">
+                    <button type="button" onclick="clearRevenueFilter()" class="btn-tactile px-4 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-sm">
+                        ရက်အားလုံးပြမည်
+                    </button>
+                </div>
+            </div>
+
+            <!-- Day-by-Day Separated Cards Container -->
+            <div id="daily-revenue-container" class="space-y-8">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- =========================================================
+             VIEW 4: STAFF MANAGEMENT & JSON BACKUP / RESTORE CENTER
+             ========================================================= -->
+        <section id="view-staff" class="hidden space-y-6">
+
+            <!-- DEDICATED DATA BACKUP & RESTORE CENTER -->
+            <div class="bg-white rounded-3xl shadow-md border-2 border-emerald-200 p-5 sm:p-6 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-100 pb-4">
+                    <div class="flex items-start gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-extrabold text-emerald-950">Data Backup & Restore (အချက်အလက် ထိန်းသိမ်းရန်)</h2>
+                            <p class="text-sm text-gray-600 mt-0.5">စာရင်းများ မပျောက်ပျက်စေရန် နေ့စဉ် Backup ဖိုင်သိမ်းဆည်းထားနိုင်ပြီး ဖုန်းအသစ်ပြောင်းသုံးပါက ပြန်တင်နိုင်ပါသည်</p>
+                        </div>
+                    </div>
+                    <div class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-emerald-900 shrink-0">
+                        နောက်ဆုံး Backup: <span id="last-backup-label" class="num-font">မသိမ်းရသေးပါ</span>
+                    </div>
+                </div>
+
+                <!-- Live Record Counts Summary -->
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-100 text-center">
+                        <div class="text-xs font-bold text-rose-800">Customers</div>
+                        <div id="backup-stat-customers" class="num-font text-2xl font-extrabold text-rose-950 mt-0.5">0</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-100 text-center">
+                        <div class="text-xs font-bold text-amber-800">ဘောင်ချာများ</div>
+                        <div id="backup-stat-vouchers" class="num-font text-2xl font-extrabold text-amber-950 mt-0.5">0</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-blue-50 border border-blue-100 text-center">
+                        <div class="text-xs font-bold text-blue-800">Staff စာရင်း</div>
+                        <div id="backup-stat-staff" class="num-font text-2xl font-extrabold text-blue-950 mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <!-- Export & Import Action Buttons -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <button type="button" onclick="exportBackupJSON()" class="btn-tactile py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-800 hover:to-teal-800 text-white font-extrabold text-base shadow-md flex items-center justify-center gap-2.5">
+                        <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        <span>Export Backup (Backup ဖိုင်သိမ်းမည်)</span>
+                    </button>
+
+                    <button type="button" onclick="triggerRestorePicker()" class="btn-tactile py-4 px-5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 border-2 border-amber-500/40 font-extrabold text-base shadow-sm flex items-center justify-center gap-2.5">
+                        <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        <span>Import / Restore (Backup ပြန်တင်မည်)</span>
+                    </button>
+                </div>
+
+                <!-- Optional Copy JSON Fallback for Mobile Browsers -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-gray-500">
+                    <span class="font-bold">ဖိုင်ဒေါင်းလုဒ်ဆွဲမရသော ဖုန်းများအတွက် JSON စာသားတိုက်ရိုက်ကူးယူနိုင်ပါသည်-</span>
+                    <button type="button" onclick="copyBackupJSONToClipboard()" class="btn-tactile px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-extrabold text-xs">
+                        📋 JSON စာသား ကူးယူမည် (Copy JSON)
+                    </button>
+                </div>
+            </div>
+
+            <!-- STAFF MANAGEMENT SECTION -->
+            <div class="bg-white rounded-3xl shadow-sm border border-rose-100 p-5 sm:p-6 space-y-5">
+                <div class="border-b border-rose-100 pb-3.5">
+                    <h2 class="text-xl font-extrabold text-rose-950">Staff စာရင်း စီမံခန့်ခွဲရန်</h2>
+                    <p class="text-sm text-gray-600 mt-0.5">ဘောင်ချာဖွင့်တိုင်း ဝန်ဆောင်မှုပေးသူ Staff ကို ရွေးချယ်မှတ်တမ်းတင်နိုင်ပါသည်</p>
+                </div>
+
+                <!-- Add Staff Form -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-rose-50/70 p-4 rounded-2xl border border-rose-100">
+                    <div class="sm:col-span-5">
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Staff အမည် *</label>
+                        <input type="text" id="staff-name-input" placeholder="ဥပမာ - မေသက် / နွေးနွေး" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none bg-white text-sm font-bold">
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-bold text-gray-700 mb-1">ရာထူး / တာဝန်</label>
+                        <input type="text" id="staff-role-input" placeholder="ဥပမာ - Senior Therapist / Stylist" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none bg-white text-sm font-bold">
+                    </div>
+                    <div class="sm:col-span-3 flex items-end">
+                        <button type="button" onclick="addNewStaff()" class="btn-tactile w-full px-4 py-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-sm shadow-sm">
+                            + Staff ထည့်မည်
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Staff Cards -->
+                <div id="staff-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =========================================================
+         MODAL 1: ADD / EDIT CUSTOMER
+         ========================================================= -->
+    <div id="customer-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-rose-100 space-y-5 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+                <h3 id="customer-modal-heading" class="text-xl font-extrabold text-rose-950">Customer အသစ်ထည့်ရန်</h3>
+                <button type="button" onclick="closeCustomerModal()" class="btn-tactile w-12 h-12 rounded-xl bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-700 font-bold text-lg">✕</button>
+            </div>
+
+            <input type="hidden" id="modal-customer-id">
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Customer အမည် *</label>
+                    <input type="text" id="modal-customer-name" placeholder="အမည်ရိုက်ထည့်ပါ" class="w-full min-h-[48px] px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none text-base font-bold">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">ဖုန်းနံပါတ် *</label>
+                    <input type="tel" id="modal-customer-phone" placeholder="09xxxxxxxxx" class="num-font w-full min-h-[48px] px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none text-base font-bold">
+                </div>
+
+                <!-- Member Type: ONLY 2 Options (Member vs VIP) -->
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1.5">Member အမျိုးအစား ရွေးချယ်ပါ *</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="modal-customer-tier" value="Member" class="peer hidden" checked onchange="updateModalTierHint()">
+                            <div class="btn-tactile p-3.5 rounded-2xl border-2 border-gray-200 peer-checked:border-rose-700 peer-checked:bg-rose-50 text-center">
+                                <div class="font-extrabold text-base text-gray-900">Member</div>
+                                <div class="text-xs font-bold text-rose-700 mt-0.5">အမြဲတမ်း 10% လျှော့ဈေး</div>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="modal-customer-tier" value="VIP" class="peer hidden" onchange="updateModalTierHint()">
+                            <div class="btn-tactile p-3.5 rounded-2xl border-2 border-gray-200 peer-checked:border-amber-500 peer-checked:bg-amber-50 text-center">
+                                <div class="font-extrabold text-base text-amber-950">👑 VIP</div>
+                                <div class="text-xs font-bold text-amber-700 mt-0.5">15% + မွေးလ 20% (၁ ကြိမ်)</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">မွေးလ (Birth Month 1–12) *</label>
+                    <select id="modal-customer-birthmonth" class="w-full min-h-[48px] px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none bg-white text-base font-bold">
+                        <option value="1">၁ လပိုင်း - ဇန်နဝါရီ (January)</option>
+                        <option value="2">၂ လပိုင်း - ဖေဖော်ဝါရီ (February)</option>
+                        <option value="3">၃ လပိုင်း - မတ် (March)</option>
+                        <option value="4">၄ လပိုင်း - ဧပြီ (April)</option>
+                        <option value="5">၅ လပိုင်း - မေ (May)</option>
+                        <option value="6">၆ လပိုင်း - ဇွန် (June)</option>
+                        <option value="7">၇ လပိုင်း - ဇူလိုင် (July)</option>
+                        <option value="8">၈ လပိုင်း - ဩဂုတ် (August)</option>
+                        <option value="9">၉ လပိုင်း - စက်တင်ဘာ (September)</option>
+                        <option value="10">၁၀ လပိုင်း - အောက်တိုဘာ (October)</option>
+                        <option value="11">၁၁ လပိုင်း - နိုဝင်ဘာ (November)</option>
+                        <option value="12">၁၂ လပိုင်း - ဒီဇင်ဘာ (December)</option>
+                    </select>
+                    <p id="modal-vip-hint" class="hidden text-xs font-bold text-amber-900 bg-amber-50 p-3 rounded-xl border border-amber-200 mt-2">
+                        🎂 VIP Member သည် သတ်မှတ်ထားသော မွေးလအတွင်း တစ်နှစ်လျှင် (၁) ကြိမ်သာ 20% အထူးလျှော့ဈေး အလိုအလျောက် ရရှိပါမည်။
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button type="button" onclick="closeCustomerModal()" class="btn-tactile py-3 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-base">
+                    မလုပ်တော့ပါ
+                </button>
+                <button type="button" onclick="saveCustomerForm()" class="btn-tactile py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-base shadow-md">
+                    သိမ်းဆည်းမည်
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL 2: TWO-STEP DELETE CONFIRMATION MODAL (နှစ်ဆင့်မေးခွန်း)
+         ========================================================= -->
+    <div id="two-step-delete-modal" class="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-red-200 space-y-5">
+            
+            <!-- Modal Header with Step Progress Indicator -->
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3.5">
+                <div class="flex items-center gap-2">
+                    <span id="delete-step-pill" class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">အဆင့် ၁ / ၂</span>
+                    <h3 class="text-lg font-extrabold text-gray-900">Customer ဖျက်ရန် အတည်ပြုခြင်း</h3>
+                </div>
+                <button type="button" onclick="closeTwoStepDeleteModal()" class="btn-tactile w-12 h-12 rounded-xl bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-700 font-bold text-lg">✕</button>
+            </div>
+
+            <!-- Target Customer Info Summary Box -->
+            <div id="delete-target-summary" class="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-1">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- STEP 1 -->
+            <div id="delete-step-1-panel" class="space-y-4">
+                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1.5">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800">ပထမအဆင့် အတည်ပြုချက်</div>
+                    <p class="text-sm sm:text-base font-extrabold leading-relaxed">
+                        ပထမအဆင့် အတည်ပြုချက်: ဤ Customer ကို စာရင်းမှ ဖျက်ပစ်ရန် သေချာပါသလား?
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <button type="button" onclick="closeTwoStepDeleteModal()" class="btn-tactile py-3.5 px-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-extrabold text-sm">
+                        မဖျက်တော့ပါ (Cancel)
+                    </button>
+                    <button type="button" onclick="advanceToDeleteStep2()" class="btn-tactile py-3.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-amber-950 font-extrabold text-sm shadow-sm">
+                        သေချာပါသည်၊ ရှေ့ဆက်မည် (Continue)
+                    </button>
+                </div>
+            </div>
+
+            <!-- STEP 2 -->
+            <div id="delete-step-2-panel" class="hidden space-y-4">
+                <div class="p-4 rounded-2xl bg-red-50 border-2 border-red-300 text-red-950 space-y-2">
+                    <div class="flex items-center gap-2 text-xs font-extrabold text-red-700">
+                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        <span>ဒုတိယအဆင့် — နောက်ဆုံး အတည်ပြုချက်</span>
+                    </div>
+                    <p class="text-sm sm:text-base font-extrabold leading-relaxed">
+                        ဤ Customer အချက်အလက်ကို အပြီးတိုင် ဖျက်ပစ်မည်မှာ သေချာပါသလား? ဖျက်ပြီးပါက ပြန်လည်ရယူ၍ မရနိုင်ပါ။
+                    </p>
+                </div>
+
+                <label class="flex items-start gap-3 p-3.5 rounded-2xl border-2 border-gray-200 hover:border-red-300 bg-white cursor-pointer select-none min-h-[48px]">
+                    <input type="checkbox" id="delete-final-checkbox" onchange="toggleFinalDeleteButton()" class="mt-0.5 w-5 h-5 accent-red-600 rounded cursor-pointer shrink-0">
+                    <span class="text-sm font-extrabold text-gray-800 leading-snug">
+                        ဟုတ်ကဲ့၊ အပြီးတိုင် ဖျက်ပစ်ရန် အတည်ပြုပါသည်
+                    </span>
+                </label>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <button type="button" onclick="closeTwoStepDeleteModal()" class="btn-tactile py-3.5 px-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-extrabold text-sm">
+                        မဖျက်တော့ပါ (Cancel)
+                    </button>
+                    <button type="button" id="btn-confirm-final-delete" disabled onclick="executeFinalCustomerDelete()" class="btn-tactile py-3.5 px-4 rounded-2xl bg-red-600 hover:bg-red-700 disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed text-white font-extrabold text-sm shadow-md">
+                        အပြီးတိုင် ဖျက်မည် (Confirm Delete)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL 3: RESTORE BACKUP PREVIEW & CONFIRMATION MODAL
+         ========================================================= -->
+    <div id="restore-confirm-modal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-amber-300 space-y-5">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3.5">
+                <h3 class="text-lg font-extrabold text-gray-900 flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-900 flex items-center justify-center text-base">📂</span>
+                    <span>Backup ဖိုင် ပြန်တင်ရန် အတည်ပြုချက်</span>
+                </h3>
+                <button type="button" onclick="closeRestoreModal()" class="btn-tactile w-12 h-12 rounded-xl bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-700 font-bold text-lg">✕</button>
+            </div>
+
+            <!-- Parsed File Metadata Preview -->
+            <div id="restore-preview-details" class="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-2.5 text-sm">
+                <!-- Populated dynamically -->
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-950 leading-relaxed">
+                ⚠️ အတည်ပြုပါက လက်ရှိ App ထဲရှိ စာရင်းများနေရာတွင် ရွေးချယ်ထားသော Backup ဖိုင်ထဲမှ အချက်အလက်များဖြင့် အစားထိုး ပြန်လည်ထည့်သွင်းပေးပါမည်။
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-1">
+                <button type="button" onclick="closeRestoreModal()" class="btn-tactile py-3.5 px-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-extrabold text-sm">
+                    မလုပ်တော့ပါ
+                </button>
+                <button type="button" onclick="confirmRestoreBackup()" class="btn-tactile py-3.5 px-4 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm shadow-md">
+                    အတည်ပြုပြီး ပြန်တင်မည်
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL 4: VOUCHER RECEIPT PREVIEW & SAVE TO PHOTO (PNG)
+         ========================================================= -->
+    <div id="voucher-modal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[94vh]">
+            
+            <!-- Modal Header -->
+            <div class="bg-rose-950 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                <span class="font-bold text-base">ဘောင်ချာ (Voucher Receipt)</span>
+                <button type="button" onclick="closeVoucherModal()" class="btn-tactile w-12 h-12 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold">✕</button>
+            </div>
+
+            <!-- Scrollable Wrapper for Receipt Card + Mobile Fallback Image -->
+            <div class="overflow-y-auto flex-1 bg-gray-100/70 p-3 sm:p-4 space-y-4">
+                
+                <!-- CLEAN RECEIPT CARD CAPTURED BY HTML2CANVAS -->
+                <div id="voucher-capture-card" class="p-6 bg-white text-gray-900 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+                    <!-- Receipt Header & Logo -->
+                    <div class="text-center border-b-2 border-dashed border-gray-300 pb-4 space-y-1.5">
+                        <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center overflow-hidden">
+                            <svg id="receipt-default-logo" class="w-10 h-10 text-rose-800" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="2.5"/>
+                                <path d="M20 22H44M32 22V46M24 46H40" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+                                <circle cx="32" cy="14" r="2.8" fill="currentColor"/>
+                            </svg>
+                            <img id="receipt-custom-logo" src="" alt="Tiana CIP Logo" class="hidden w-full h-full object-cover">
+                        </div>
+                        <h2 class="text-xl font-extrabold tracking-wide text-rose-950">Tiana CIP</h2>
+                        <p class="text-xs text-gray-500 font-bold">OFFICIAL VOUCHER / ငွေရှင်းပြေစာ</p>
+                    </div>
+
+                    <!-- Receipt Metadata -->
+                    <div class="text-xs space-y-1.5 border-b border-gray-200 pb-3">
+                        <div class="flex justify-between">
+                            <span class="text-gray-500 font-bold">Voucher ID:</span>
+                            <span id="rcpt-id" class="num-font font-extrabold text-gray-900">#V-1001</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500 font-bold">ရက်စွဲ / အချိန်:</span>
+                            <span id="rcpt-datetime" class="num-font font-bold text-gray-800">2026-12-05 14:30</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500 font-bold">Customer:</span>
+                            <span id="rcpt-customer" class="font-extrabold text-gray-900">မသီတာအောင် [VIP]</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500 font-bold">ဝန်ဆောင်မှုပေးသူ Staff:</span>
+                            <span id="rcpt-staff" class="font-extrabold text-rose-800">မေသက်</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500 font-bold">ငွေပေးချေမှု (Payment):</span>
+                            <span id="rcpt-payment" class="num-font font-extrabold text-blue-900">KBZ Pay</span>
+                        </div>
+                    </div>
+
+                    <!-- Service Notes Table -->
+                    <table class="w-full text-xs">
+                        <thead>
+                            <tr class="border-b border-gray-300 text-gray-600">
+                                <th class="text-left py-1.5 font-bold">ဝန်ဆောင်မှု မှတ်စု (Service Note)</th>
+                                <th class="text-right py-1.5 font-bold">ကျသင့်ငွေ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rcpt-items-body" class="divide-y divide-gray-100">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+
+                    <!-- Totals Section -->
+                    <div class="border-t-2 border-dashed border-gray-300 pt-3 space-y-1.5 text-sm">
+                        <div class="flex justify-between text-gray-700 font-bold">
+                            <span>စုစုပေါင်း (Subtotal):</span>
+                            <span id="rcpt-subtotal" class="num-font">0 Ks</span>
+                        </div>
+                        <div class="flex justify-between text-emerald-700 font-bold">
+                            <span id="rcpt-discount-label">လျှော့ဈေး (15%):</span>
+                            <span id="rcpt-discount-amt" class="num-font">- 0 Ks</span>
+                        </div>
+                        <div class="flex justify-between text-lg font-extrabold text-rose-950 pt-1.5 border-t border-gray-200">
+                            <span>ကျသင့်ငွေ (Net Total):</span>
+                            <span id="rcpt-net-total" class="num-font">0 Ks</span>
+                        </div>
+                    </div>
+
+                    <div class="text-center pt-3 border-t border-gray-100">
+                        <p class="text-xs font-bold text-gray-600">ဝယ်ယူအားပေးမှုအတွက် အထူးကျေးဇူးတင်ပါသည်</p>
+                    </div>
+                </div>
+
+                <!-- Rendered Preview Image Box (Allows long-press Save Image on iOS/Mobile Browsers) -->
+                <div id="fallback-photo-box" class="hidden bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-3.5 text-center space-y-2">
+                    <p class="text-xs font-extrabold text-emerald-900">
+                        📱 ဖုန်းထဲသို့ ပုံမဝင်ပါက အောက်ပါပုံကို ဖိနှိပ်ပြီး "Save Image / Save to Photos" နှိပ်ပါ
+                    </p>
+                    <img id="fallback-photo-img" src="" alt="Voucher Photo" class="mx-auto max-h-56 rounded-xl border border-emerald-200 shadow-sm">
+                </div>
+            </div>
+
+            <!-- Modal Footer Action Buttons (Save to Photo & Share Photo - NO Print Button) -->
+            <div class="p-4 bg-white border-t border-gray-200 space-y-2.5 shrink-0">
+                <button type="button" id="btn-save-photo" onclick="saveVoucherToPhoto()" class="btn-tactile w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-rose-700 to-pink-700 hover:from-rose-800 hover:to-pink-800 text-white font-extrabold text-base shadow-md flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    <span>Save to Photo (ပုံအဖြစ်သိမ်းမည်)</span>
+                </button>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" id="btn-share-photo" onclick="shareVoucherPhoto()" class="btn-tactile py-3 px-4 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 font-extrabold text-sm flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                        <span>Share Photo (ပုံပို့မည်)</span>
+                    </button>
+                    <button type="button" onclick="closeVoucherModal()" class="btn-tactile py-3 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-sm">
+                        ပိတ်မည်
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================
+        // STORAGE KEYS & CONSTANTS (NO LOYALTY POINTS)
+        // =========================================================
+        const DB_KEYS = {
+            CUSTOMERS: 'tiana_cip_customers_v6',
+            STAFF: 'tiana_cip_staff_v6',
+            VOUCHERS: 'tiana_cip_vouchers_v6',
+            LOGO: 'tiana_cip_logo_v6',
+            LAST_BACKUP: 'tiana_cip_last_backup_v6'
+        };
+
+        const MONTHS_MY = {
+            1: '၁ လပိုင်း - ဇန်နဝါရီ (Jan)',
+            2: '၂ လပိုင်း - ဖေဖော်ဝါရီ (Feb)',
+            3: '၃ လပိုင်း - မတ် (Mar)',
+            4: '၄ လပိုင်း - ဧပြီ (Apr)',
+            5: '၅ လပိုင်း - မေ (May)',
+            6: '၆ လပိုင်း - ဇွန် (Jun)',
+            7: '၇ လပိုင်း - ဇူလိုင် (Jul)',
+            8: '၈ လပိုင်း - ဩဂုတ် (Aug)',
+            9: '၉ လပိုင်း - စက်တင်ဘာ (Sep)',
+            10: '၁၀ လပိုင်း - အောက်တိုဘာ (Oct)',
+            11: '၁၁ လပိုင်း - နိုဝင်ဘာ (Nov)',
+            12: '၁၂ လပိုင်း - ဒီဇင်ဘာ (Dec)'
+        };
+
+        let customers = [];
+        let staffList = [];
+        let vouchers = [];
+        let serviceNoteLines = [];
+        let selectedStaffId = '';
+        let selectedPaymentMethod = 'KBZ Pay';
+        let customerFilter = 'ALL';
+        let activeVoucherIdForExport = '1001';
+        let pendingDeleteCustomerId = null;
+        let pendingRestorePayload = null;
+
+        function getLocalDateStr(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        // =========================================================
+        // INITIALIZATION & SEED DEMO DATA ONLY WHEN STORAGE IS EMPTY
+        // =========================================================
+        function initApp() {
+            const todayStr = getLocalDateStr(0);
+            const yesterdayStr = getLocalDateStr(-1);
+            const currentMonth = new Date().getMonth() + 1;
+            const currentYear = new Date().getFullYear();
+
+            // 1. Seed Customers ONLY when localStorage is completely empty
+            const rawCustomers = localStorage.getItem(DB_KEYS.CUSTOMERS);
+            if (rawCustomers !== null) {
+                customers = JSON.parse(rawCustomers);
+            } else {
+                customers = [
+                    {
+                        id: 'cust-101',
+                        name: 'မသီတာအောင်',
+                        phone: '09791234567',
+                        tier: 'VIP',
+                        birthMonth: currentMonth, // Eligible for 20% 1-time birthday privilege
+                        birthdayDiscountUsedYear: null
+                    },
+                    {
+                        id: 'cust-102',
+                        name: 'ဒေါ်ခင်မာလာ',
+                        phone: '09421122334',
+                        tier: 'Member',
+                        birthMonth: 5,
+                        birthdayDiscountUsedYear: null
+                    },
+                    {
+                        id: 'cust-103',
+                        name: 'မေမြတ်နိုး',
+                        phone: '09250099887',
+                        tier: 'VIP',
+                        birthMonth: currentMonth,
+                        birthdayDiscountUsedYear: currentYear // Already used 20% this year -> reverts to 15%
+                    }
+                ];
+                localStorage.setItem(DB_KEYS.CUSTOMERS, JSON.stringify(customers));
+            }
+
+            // 2. Seed Staff ONLY when localStorage is empty
+            const rawStaff = localStorage.getItem(DB_KEYS.STAFF);
+            if (rawStaff !== null) {
+                staffList = JSON.parse(rawStaff);
+            } else {
+                staffList = [
+                    { id: 'staff-1', name: 'မေသက်', role: 'Senior Aesthetician' },
+                    { id: 'staff-2', name: 'နွေးနွေး', role: 'Hair & Nail Artist' },
+                    { id: 'staff-3', name: 'စုမြတ်', role: 'Beauty Therapist' }
+                ];
+                localStorage.setItem(DB_KEYS.STAFF, JSON.stringify(staffList));
+            }
+
+            // 3. Seed Vouchers ONLY when localStorage is empty
+            const rawVouchers = localStorage.getItem(DB_KEYS.VOUCHERS);
+            if (rawVouchers !== null) {
+                vouchers = JSON.parse(rawVouchers);
+            } else {
+                vouchers = [
+                    {
+                        id: 'V-1001',
+                        date: yesterdayStr,
+                        time: '15:20',
+                        customerId: 'cust-102',
+                        customerName: 'ဒေါ်ခင်မာလာ',
+                        customerTier: 'Member',
+                        staffName: 'မေသက်',
+                        paymentMethod: 'KBZ Pay',
+                        items: [
+                            { note: 'Hydra Facial Care + Eyebrow Shaping', amount: 45000 }
+                        ],
+                        subtotal: 45000,
+                        discountPercent: 10,
+                        discountLabel: 'Member (10%)',
+                        discountAmount: 4500,
+                        netTotal: 40500
+                    },
+                    {
+                        id: 'V-1002',
+                        date: todayStr,
+                        time: '11:10',
+                        customerId: 'cust-103',
+                        customerName: 'မေမြတ်နိုး',
+                        customerTier: 'VIP',
+                        staffName: 'နွေးနွေး',
+                        paymentMethod: 'Cash',
+                        items: [
+                            { note: 'Brightening Laser & Vitamin C Mask', amount: 60000 }
+                        ],
+                        subtotal: 60000,
+                        discountPercent: 15,
+                        discountLabel: 'VIP 15% - မွေးလ 20% သုံးပြီးပါပြီ',
+                        discountAmount: 9000,
+                        netTotal: 51000
+                    }
+                ];
+                localStorage.setItem(DB_KEYS.VOUCHERS, JSON.stringify(vouchers));
+            }
+
+            // 4. Load Custom Logo if saved
+            const savedLogo = localStorage.getItem(DB_KEYS.LOGO);
+            if (savedLogo) {
+                applyLogoToUI(savedLogo);
+            }
+
+            // Default POS date to Today & start with 1 clean Service Note line
+            document.getElementById('pos-date-input').value = todayStr;
+            if (staffList.length > 0) {
+                selectedStaffId = staffList[0].id;
+            }
+            serviceNoteLines = [{ id: 'line-' + Date.now(), note: '', amount: '' }];
+
+            // Render UI
+            refreshPOSControls();
+            renderServiceNoteRows();
+            renderCustomers();
+            renderStaff();
+            renderDailyRevenue();
+            updateBackupDashboardStats();
+        }
+
+        function persistAll() {
+            localStorage.setItem(DB_KEYS.CUSTOMERS, JSON.stringify(customers));
+            localStorage.setItem(DB_KEYS.STAFF, JSON.stringify(staffList));
+            localStorage.setItem(DB_KEYS.VOUCHERS, JSON.stringify(vouchers));
+            updateBackupDashboardStats();
+        }
+
+        // =========================================================
+        // TOAST NOTIFICATION FEEDBACK
+        // =========================================================
+        function showToast(msg, variant = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = variant === 'error'
+                ? 'bg-red-700 border-red-800 text-white'
+                : 'bg-emerald-800 border-emerald-900 text-white';
+
+            el.className = `${colors} px-4 py-3.5 rounded-2xl shadow-xl border font-bold text-sm flex items-center justify-between gap-3 pointer-events-auto transition-all`;
+            el.innerHTML = `
+                <span>${msg}</span>
+                <button type="button" onclick="this.parentElement.remove()" class="text-white/80 hover:text-white font-bold px-1">✕</button>
+            `;
+            container.appendChild(el);
+            setTimeout(() => {
+                if (el.parentElement) el.remove();
+            }, 3800);
+        }
+
+        // =========================================================
+        // TAB NAVIGATION
+        // =========================================================
+        function switchTab(tab) {
+            const tabs = ['pos', 'customers', 'revenue', 'staff'];
+            tabs.forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-btn-${t}`);
+                btn.classList.remove('bg-white', 'text-rose-950', 'shadow-md');
+                btn.classList.add('bg-white/10', 'text-white');
+            });
+
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            const active = document.getElementById(`nav-btn-${tab}`);
+            active.classList.remove('bg-white/10', 'text-white');
+            active.classList.add('bg-white', 'text-rose-950', 'shadow-md');
+
+            if (tab === 'pos') {
+                refreshPOSControls();
+                recalculatePOS();
+            } else if (tab === 'revenue') {
+                renderDailyRevenue();
+            } else if (tab === 'customers') {
+                renderCustomers();
+            } else if (tab === 'staff') {
+                renderStaff();
+                updateBackupDashboardStats();
+            }
+        }
+
+        // =========================================================
+        // CUSTOMIZABLE SHOP LOGO (RESIZED & COMPRESSED BASE64)
+        // =========================================================
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('ကျေးဇူးပြု၍ ပုံဖိုင် (Image) သာ ရွေးချယ်ပါ', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    // Resize cleanly to max 240x240 so localStorage & JSON backups stay lightweight
+                    const maxDim = 240;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    const compressedDataUrl = canvas.toDataURL('image/png', 0.85);
+                    try {
+                        localStorage.setItem(DB_KEYS.LOGO, compressedDataUrl);
+                        applyLogoToUI(compressedDataUrl);
+                        showToast('ဆိုင် Logo အသစ် ပြောင်းလဲပြီးပါပြီ');
+                    } catch (err) {
+                        showToast('ပုံဖိုင်အရွယ်အစား ကြီးလွန်းပါသဖြင့် ပိုသေးသောပုံ ရွေးပေးပါ', 'error');
+                    }
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function applyLogoToUI(base64Data) {
+            document.getElementById('header-default-logo').classList.add('hidden');
+            const headerImg = document.getElementById('header-custom-logo');
+            headerImg.src = base64Data;
+            headerImg.classList.remove('hidden');
+            document.getElementById('reset-logo-btn').classList.remove('hidden');
+
+            document.getElementById('receipt-default-logo').classList.add('hidden');
+            const rcptImg = document.getElementById('receipt-custom-logo');
+            rcptImg.src = base64Data;
+            rcptImg.classList.remove('hidden');
+        }
+
+        function resetShopLogo() {
+            localStorage.removeItem(DB_KEYS.LOGO);
+            document.getElementById('header-custom-logo').classList.add('hidden');
+            document.getElementById('header-default-logo').classList.remove('hidden');
+            document.getElementById('receipt-custom-logo').classList.add('hidden');
+            document.getElementById('receipt-default-logo').classList.remove('hidden');
+            document.getElementById('reset-logo-btn').classList.add('hidden');
+            document.getElementById('logo-file-input').value = '';
+            showToast('မူလ Tiana CIP Logo ပြန်လည်ထားရှိပြီးပါပြီ');
+        }
+
+        // =========================================================
+        // JSON BACKUP & RESTORE ENGINE (EXPORT & IMPORT)
+        // =========================================================
+        function updateBackupDashboardStats() {
+            const cEl = document.getElementById('backup-stat-customers');
+            const vEl = document.getElementById('backup-stat-vouchers');
+            const sEl = document.getElementById('backup-stat-staff');
+            const lastEl = document.getElementById('last-backup-label');
+
+            if (cEl) cEl.textContent = customers.length;
+            if (vEl) vEl.textContent = vouchers.length;
+            if (sEl) sEl.textContent = staffList.length;
+
+            const lastSaved = localStorage.getItem(DB_KEYS.LAST_BACKUP);
+            if (lastEl) {
+                lastEl.textContent = lastSaved || 'မသိမ်းရသေးပါ';
+            }
+        }
+
+        function buildBackupPayload() {
+            const now = new Date();
+            const dateStr = getLocalDateStr(0);
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            return {
+                app: 'Tiana CIP App',
+                version: '1.0',
+                exportedAt: `${dateStr} ${timeStr}`,
+                exportedDate: dateStr,
+                data: {
+                    customers: customers,
+                    vouchers: vouchers,
+                    staff: staffList,
+                    shopLogo: localStorage.getItem(DB_KEYS.LOGO) || null
+                }
+            };
+        }
+
+        function exportBackupJSON() {
+            try {
+                const payload = buildBackupPayload();
+                const jsonString = JSON.stringify(payload, null, 2);
+                const blob = new Blob([jsonString], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+
+                const filename = `Tiana-CIP-Backup-${payload.exportedDate}.json`;
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+                localStorage.setItem(DB_KEYS.LAST_BACKUP, payload.exportedAt);
+                updateBackupDashboardStats();
+                showToast(`Backup ဖိုင် (${filename}) သိမ်းဆည်းပြီးပါပြီ`);
+            } catch (err) {
+                console.error(err);
+                showToast('Backup ဖိုင်သိမ်းရာတွင် အခက်အခဲရှိပါသည်', 'error');
+            }
+        }
+
+        function copyBackupJSONToClipboard() {
+            try {
+                const payload = buildBackupPayload();
+                const jsonString = JSON.stringify(payload);
+                const tempTextarea = document.createElement('textarea');
+                tempTextarea.value = jsonString;
+                tempTextarea.style.position = 'fixed';
+                tempTextarea.style.left = '-9999px';
+                document.body.appendChild(tempTextarea);
+                tempTextarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempTextarea);
+
+                localStorage.setItem(DB_KEYS.LAST_BACKUP, payload.exportedAt);
+                updateBackupDashboardStats();
+                showToast('Backup JSON စာသားကို Clipboard သို့ ကူးယူပြီးပါပြီ');
+            } catch (err) {
+                showToast('စာသားကူးယူရာတွင် အခက်အခဲရှိပါသည်', 'error');
+            }
+        }
+
+        function triggerRestorePicker() {
+            const input = document.getElementById('backup-file-input');
+            input.value = '';
+            input.click();
+        }
+
+        function handleBackupFileSelected(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    // Support both wrapped payload { app, data: { customers, vouchers, staff } } and direct object
+                    const dataObj = parsed.data ? parsed.data : parsed;
+
+                    if (!dataObj || !Array.isArray(dataObj.customers) || !Array.isArray(dataObj.vouchers) || !Array.isArray(dataObj.staff)) {
+                        showToast('ဖိုင်ပုံစံ မှားယွင်းနေပါသည် — Tiana CIP Backup (.json) ဖိုင် အမှန်ကို ရွေးချယ်ပါ', 'error');
+                        return;
+                    }
+
+                    pendingRestorePayload = {
+                        fileName: file.name,
+                        exportedAt: parsed.exportedAt || 'မသိရပါ',
+                        customers: dataObj.customers,
+                        vouchers: dataObj.vouchers,
+                        staff: dataObj.staff,
+                        shopLogo: dataObj.shopLogo || null
+                    };
+
+                    // Populate Restore Confirmation Modal Preview
+                    document.getElementById('restore-preview-details').innerHTML = `
+                        <div class="flex justify-between">
+                            <span class="text-gray-600 font-bold">ဖိုင်အမည်:</span>
+                            <span class="num-font font-extrabold text-gray-900 truncate max-w-[200px]">${pendingRestorePayload.fileName}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600 font-bold">Backup သိမ်းခဲ့သည့်အချိန်:</span>
+                            <span class="num-font font-extrabold text-amber-900">${pendingRestorePayload.exportedAt}</span>
+                        </div>
+                        <div class="border-t border-amber-200/80 pt-2 grid grid-cols-3 gap-2 text-center">
+                            <div class="bg-white rounded-xl p-2 border border-amber-200">
+                                <div class="text-[11px] font-bold text-gray-500">Customers</div>
+                                <div class="num-font text-base font-extrabold text-rose-800">${pendingRestorePayload.customers.length}</div>
+                            </div>
+                            <div class="bg-white rounded-xl p-2 border border-amber-200">
+                                <div class="text-[11px] font-bold text-gray-500">ဘောင်ချာများ</div>
+                                <div class="num-font text-base font-extrabold text-emerald-800">${pendingRestorePayload.vouchers.length}</div>
+                            </div>
+                            <div class="bg-white rounded-xl p-2 border border-amber-200">
+                                <div class="text-[11px] font-bold text-gray-500">Staff</div>
+                                <div class="num-font text-base font-extrabold text-blue-800">${pendingRestorePayload.staff.length}</div>
+                            </div>
+                        </div>
+                    `;
+
+                    document.getElementById('restore-confirm-modal').classList.remove('hidden');
+                } catch (err) {
+                    console.error(err);
+                    showToast('JSON ဖိုင် ဖတ်ရှု၍ မရပါ — ဖိုင်ပျက်စီးနေနိုင်ပါသည်', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function closeRestoreModal() {
+            pendingRestorePayload = null;
+            document.getElementById('restore-confirm-modal').classList.add('hidden');
+        }
+
+        function confirmRestoreBackup() {
+            if (!pendingRestorePayload) return;
+
+            customers = pendingRestorePayload.customers;
+            vouchers = pendingRestorePayload.vouchers;
+            staffList = pendingRestorePayload.staff;
+
+            if (pendingRestorePayload.shopLogo) {
+                try {
+                    localStorage.setItem(DB_KEYS.LOGO, pendingRestorePayload.shopLogo);
+                    applyLogoToUI(pendingRestorePayload.shopLogo);
+                } catch (e) {
+                    console.warn('Could not restore logo image:', e);
+                }
+            } else {
+                resetShopLogo();
+            }
+
+            if (staffList.length > 0) {
+                selectedStaffId = staffList[0].id;
+            } else {
+                selectedStaffId = '';
+            }
+
+            persistAll();
+            refreshPOSControls();
+            renderCustomers();
+            renderStaff();
+            renderDailyRevenue();
+
+            const restoredCount = `${customers.length} Customers, ${vouchers.length} ဘောင်ချာ`;
+            closeRestoreModal();
+            showToast(`Backup အချက်အလက်များ (${restoredCount}) အောင်မြင်စွာ ပြန်တင်ပြီးပါပြီ`);
+        }
+
+        // =========================================================
+        // AUTOMATIC DISCOUNT ENGINE
+        // (Walk-in 0% | Member 10% | VIP 15% / Birthday Month 20% 1x)
+        // =========================================================
+        function computeCustomerDiscount(customer, voucherDateStr) {
+            if (!customer || customer.id === 'WALK_IN') {
+                return {
+                    percent: 0,
+                    label: 'Walk-in (0%)',
+                    bannerHtml: `
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-1 rounded-lg bg-gray-600 text-white text-xs font-extrabold">WALK-IN</span>
+                            <span class="text-sm font-bold text-gray-800">Walk-in Customer — လျှော့ဈေးမပါဝင်ပါ (0%)</span>
+                        </div>
+                        <span class="num-font text-base font-extrabold text-gray-600">0% OFF</span>
+                    `,
+                    appliedBirthdaySpecial: false
+                };
+            }
+
+            if (customer.tier === 'Member') {
+                return {
+                    percent: 10,
+                    label: 'Member (10%)',
+                    bannerHtml: `
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-1 rounded-lg bg-rose-700 text-white text-xs font-extrabold">MEMBER</span>
+                            <span class="text-sm font-bold text-rose-950">${customer.name} — အမြဲတမ်း 10% လျှော့ဈေး ရရှိပါမည်</span>
+                        </div>
+                        <span class="num-font text-base font-extrabold text-rose-700">10% OFF</span>
+                    `,
+                    appliedBirthdaySpecial: false
+                };
+            }
+
+            // VIP Tier Rules
+            const dateObj = voucherDateStr ? new Date(voucherDateStr + 'T00:00:00') : new Date();
+            const targetMonth = dateObj.getMonth() + 1;
+            const targetYear = dateObj.getFullYear();
+
+            const isBirthMonth = Number(customer.birthMonth) === targetMonth;
+            const hasUsedThisYear = Number(customer.birthdayDiscountUsedYear) === targetYear;
+
+            if (isBirthMonth && !hasUsedThisYear) {
+                return {
+                    percent: 20,
+                    label: 'VIP Birthday 20% - ၁ ကြိမ်အထူးလျှော့ဈေး',
+                    bannerHtml: `
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 text-amber-950 text-xs font-extrabold w-fit">🎂 VIP BIRTHDAY 20%</span>
+                            <span class="text-sm font-bold text-amber-950">မွေးလ (${MONTHS_MY[targetMonth]}) အထူးလျှော့ဈေး 20% (၁ ကြိမ်သာ) အလိုအလျောက် တွက်ချက်ပေးပါမည်!</span>
+                        </div>
+                        <span class="num-font text-base font-extrabold text-amber-700 shrink-0">20% OFF</span>
+                    `,
+                    appliedBirthdaySpecial: true,
+                    targetYear
+                };
+            }
+
+            if (isBirthMonth && hasUsedThisYear) {
+                return {
+                    percent: 15,
+                    label: 'VIP 15% - မွေးလ 20% သုံးပြီးပါပြီ',
+                    bannerHtml: `
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                            <span class="px-2.5 py-1 rounded-lg bg-amber-900 text-amber-100 text-xs font-extrabold w-fit">👑 VIP (15%)</span>
+                            <span class="text-sm font-bold text-gray-800">${targetYear} ခုနှစ်အတွက် မွေးလ 20% သုံးပြီးပါပြီ (ပုံမှန် VIP 15% ရရှိပါမည်)</span>
+                        </div>
+                        <span class="num-font text-base font-extrabold text-rose-800 shrink-0">15% OFF</span>
+                    `,
+                    appliedBirthdaySpecial: false
+                };
+            }
+
+            return {
+                percent: 15,
+                label: 'VIP (15%)',
+                bannerHtml: `
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                        <span class="px-2.5 py-1 rounded-lg bg-amber-900 text-amber-100 text-xs font-extrabold w-fit">👑 VIP (15%)</span>
+                        <span class="text-sm font-bold text-rose-950">${customer.name} (မွေးလ: ${MONTHS_MY[customer.birthMonth]}) — VIP အမြဲတမ်း 15% လျှော့ဈေး</span>
+                    </div>
+                    <span class="num-font text-base font-extrabold text-rose-800 shrink-0">15% OFF</span>
+                `,
+                appliedBirthdaySpecial: false
+            };
+        }
+
+        // =========================================================
+        // POS & SERVICE NOTE ENTRY (NO PRESET OPTIONS)
+        // =========================================================
+        function refreshPOSControls() {
+            const custSelect = document.getElementById('pos-customer-select');
+            const filterInput = document.getElementById('pos-customer-filter');
+            const filterText = filterInput ? filterInput.value.trim().toLowerCase() : '';
+            const prevCust = custSelect.value;
+
+            const matchingCustomers = customers.filter(c =>
+                !filterText || c.name.toLowerCase().includes(filterText) || c.phone.includes(filterText)
+            );
+
+            const customerOptions = matchingCustomers.map(c => {
+                const tag = c.tier === 'VIP' ? '👑 VIP (15% / မွေးလ 20%)' : 'Member (10%)';
+                return `<option value="${c.id}">${c.name} (${c.phone}) — [${tag}]</option>`;
+            }).join('');
+
+            custSelect.innerHTML = customerOptions + `<option value="WALK_IN">Walk-in Customer (0% Discount)</option>`;
+
+            if (prevCust && (prevCust === 'WALK_IN' || matchingCustomers.some(c => c.id === prevCust))) {
+                custSelect.value = prevCust;
+            }
+
+            if (!staffList.some(s => s.id === selectedStaffId)) {
+                selectedStaffId = staffList.length > 0 ? staffList[0].id : '';
+            }
+            renderPOSStaffButtons();
+            recalculatePOS();
+        }
+
+        function renderPOSStaffButtons() {
+            const container = document.getElementById('pos-staff-buttons');
+            if (staffList.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-xs font-bold text-red-700 bg-red-50 p-3 rounded-xl border border-red-200">Staff စာရင်း မရှိသေးပါ — Staff စာရင်းတွင် အရင်ထည့်သွင်းပါ</div>`;
+                return;
+            }
+
+            container.innerHTML = staffList.map(s => {
+                const isSelected = s.id === selectedStaffId;
+                return `
+                    <button type="button" onclick="selectPOSStaff('${s.id}')" class="btn-tactile px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5 ${isSelected ? 'border-rose-700 bg-rose-50 text-rose-950 shadow-xs' : 'border-gray-200 bg-white hover:bg-gray-50 text-gray-800'}">
+                        <span class="w-8 h-8 rounded-xl ${isSelected ? 'bg-rose-700 text-white' : 'bg-gray-100 text-gray-700'} font-extrabold text-sm flex items-center justify-center shrink-0">
+                            ${s.name.charAt(0)}
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-sm truncate">${s.name}</div>
+                            <div class="text-[11px] font-bold ${isSelected ? 'text-rose-700' : 'text-gray-500'} truncate">${s.role || 'Staff'}</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectPOSStaff(staffId) {
+            selectedStaffId = staffId;
+            renderPOSStaffButtons();
+        }
+
+        function renderServiceNoteRows() {
+            const container = document.getElementById('service-note-rows');
+            container.innerHTML = serviceNoteLines.map((line, index) => `
+                <div class="p-4 rounded-2xl bg-rose-50/50 border-2 border-rose-100 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-rose-900">Service Note #${index + 1}</span>
+                        ${serviceNoteLines.length > 1 ? `
+                            <button type="button" onclick="removeServiceNoteRow(${index})" class="btn-tactile px-3 py-1.5 rounded-xl bg-red-100 hover:bg-red-200 text-red-800 text-xs font-extrabold">
+                                ဖယ်ရှားမည်
+                            </button>
+                        ` : ''}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-8">
+                            <label class="block text-xs font-bold text-gray-600 mb-1">ဝန်ဆောင်မှု မှတ်စု (Service Note) *</label>
+                            <textarea rows="2" oninput="updateServiceNoteField(${index}, 'note', this.value)" placeholder="ဝန်ဆောင်မှုအကြောင်းအရာ မှတ်စုရေးပါ (ဥပမာ - Hair Treatment & Spa, Nail Gel Art)..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none bg-white text-sm font-bold text-gray-900 resize-none">${line.note}</textarea>
+                        </div>
+                        <div class="sm:col-span-4">
+                            <label class="block text-xs font-bold text-gray-600 mb-1">ကျသင့်ငွေ Amount (Ks) *</label>
+                            <input type="number" min="0" step="500" value="${line.amount}" oninput="updateServiceNoteField(${index}, 'amount', this.value)" placeholder="ဥပမာ - 35000" class="num-font w-full min-h-[54px] px-3.5 py-2.5 rounded-xl border-2 border-gray-200 focus:border-rose-600 focus:outline-none bg-white text-base font-extrabold text-gray-900">
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            recalculatePOS();
+        }
+
+        function updateServiceNoteField(index, field, value) {
+            if (!serviceNoteLines[index]) return;
+            serviceNoteLines[index][field] = value;
+            recalculatePOS();
+        }
+
+        function addServiceNoteRow() {
+            serviceNoteLines.push({
+                id: 'line-' + Date.now() + Math.random().toString(16).slice(2, 6),
+                note: '',
+                amount: ''
+            });
+            renderServiceNoteRows();
+        }
+
+        function removeServiceNoteRow(index) {
+            if (serviceNoteLines.length <= 1) return;
+            serviceNoteLines.splice(index, 1);
+            renderServiceNoteRows();
+        }
+
+        function resetServiceNoteRows() {
+            serviceNoteLines = [{ id: 'line-' + Date.now(), note: '', amount: '' }];
+            renderServiceNoteRows();
+        }
+
+        // Payment Method Selection (ONLY KBZ Pay & Cash)
+        function selectPaymentMethod(method) {
+            selectedPaymentMethod = method;
+            document.querySelectorAll('.pay-btn').forEach(btn => {
+                const dot = btn.querySelector('span:first-child');
+                if (btn.dataset.pay === method) {
+                    if (method === 'KBZ Pay') {
+                        btn.className = 'pay-btn btn-tactile py-3.5 px-4 rounded-2xl border-2 border-blue-600 bg-blue-50 text-blue-950 font-extrabold text-base flex items-center justify-center gap-2 shadow-xs';
+                        if (dot) dot.className = 'w-3 h-3 rounded-full bg-blue-600';
+                    } else {
+                        btn.className = 'pay-btn btn-tactile py-3.5 px-4 rounded-2xl border-2 border-emerald-600 bg-emerald-50 text-emerald-950 font-extrabold text-base flex items-center justify-center gap-2 shadow-xs';
+                        if (dot) dot.className = 'w-3 h-3 rounded-full bg-emerald-600';
+                    }
+                } else {
+                    btn.className = 'pay-btn btn-tactile py-3.5 px-4 rounded-2xl border-2 border-gray-200 bg-white text-gray-700 font-bold text-base flex items-center justify-center gap-2';
+                    if (dot) dot.className = 'w-3 h-3 rounded-full bg-gray-300';
+                }
+            });
+        }
+
+        function recalculatePOS() {
+            const custId = document.getElementById('pos-customer-select').value;
+            const dateStr = document.getElementById('pos-date-input').value || getLocalDateStr(0);
+            const customer = custId === 'WALK_IN' ? { id: 'WALK_IN' } : customers.find(c => c.id === custId);
+
+            const discountObj = computeCustomerDiscount(customer, dateStr);
+            document.getElementById('pos-discount-banner').innerHTML = discountObj.bannerHtml;
+
+            const previewEl = document.getElementById('live-notes-preview');
+            const activeLines = serviceNoteLines.filter(l => l.note.trim() !== '' || Number(l.amount) > 0);
+
+            if (activeLines.length === 0) {
+                previewEl.innerHTML = `<p class="text-xs text-gray-400 font-bold">Service Note နှင့် ကျသင့်ငွေ ရိုက်ထည့်ပါ...</p>`;
+            } else {
+                previewEl.innerHTML = activeLines.map((l, i) => `
+                    <div class="flex justify-between items-start gap-2 text-xs font-bold border-b border-gray-200/70 pb-1.5 last:border-none last:pb-0">
+                        <span class="text-gray-800 break-words flex-1">${l.note.trim() || `Service Note #${i + 1}`}</span>
+                        <span class="num-font text-rose-800 shrink-0">${(Number(l.amount) || 0).toLocaleString()} Ks</span>
+                    </div>
+                `).join('');
+            }
+
+            const subtotal = serviceNoteLines.reduce((acc, item) => acc + Math.max(0, Number(item.amount) || 0), 0);
+            const discountAmt = Math.round(subtotal * (discountObj.percent / 100));
+            const netTotal = subtotal - discountAmt;
+
+            document.getElementById('summary-subtotal').textContent = `${subtotal.toLocaleString()} Ks`;
+            document.getElementById('summary-discount-label').textContent = `လျှော့ဈေး (${discountObj.label})`;
+            document.getElementById('summary-discount-amt').textContent = `- ${discountAmt.toLocaleString()} Ks`;
+            document.getElementById('summary-net-total').textContent = `${netTotal.toLocaleString()} Ks`;
+        }
+
+        function issueVoucher() {
+            const custId = document.getElementById('pos-customer-select').value;
+            const dateStr = document.getElementById('pos-date-input').value || getLocalDateStr(0);
+
+            const isWalkIn = custId === 'WALK_IN';
+            const customer = isWalkIn
+                ? { id: 'WALK_IN', name: 'Walk-in Customer', tier: 'Walk-in' }
+                : customers.find(c => c.id === custId);
+            const staff = staffList.find(s => s.id === selectedStaffId);
+
+            if (!customer) {
+                showToast('ကျေးဇူးပြု၍ Customer ရွေးချယ်ပါ', 'error');
+                return;
+            }
+            if (!staff) {
+                showToast('ကျေးဇူးပြု၍ Staff ရွေးချယ်ပါ', 'error');
+                return;
+            }
+
+            const validItems = [];
+            for (let i = 0; i < serviceNoteLines.length; i++) {
+                const noteText = serviceNoteLines[i].note.trim();
+                const amt = Number(serviceNoteLines[i].amount) || 0;
+                if (noteText === '' && amt === 0) continue;
+                if (noteText === '') {
+                    showToast(`Service Note #${i + 1} အတွက် မှတ်စုစာသား ရေးထည့်ပါ`, 'error');
+                    return;
+                }
+                if (amt <= 0) {
+                    showToast(`Service Note #${i + 1} အတွက် ကျသင့်ငွေ (Amount) ထည့်သွင်းပါ`, 'error');
+                    return;
+                }
+                validItems.push({ note: noteText, amount: amt });
+            }
+
+            if (validItems.length === 0) {
+                showToast('ဘောင်ချာထုတ်ရန် Service Note နှင့် ကျသင့်ငွေ အနည်းဆုံး ၁ ကြောင်း ထည့်သွင်းပါ', 'error');
+                return;
+            }
+
+            const discountObj = computeCustomerDiscount(customer, dateStr);
+            const subtotal = validItems.reduce((acc, item) => acc + item.amount, 0);
+            const discountAmt = Math.round(subtotal * (discountObj.percent / 100));
+            const netTotal = subtotal - discountAmt;
+
+            // Mark VIP Birthday 20% discount as USED for this calendar year (strictly 1 time)
+            if (!isWalkIn && discountObj.appliedBirthdaySpecial) {
+                customer.birthdayDiscountUsedYear = discountObj.targetYear;
+            }
+
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const voucherId = `V-${1001 + vouchers.length}`;
+
+            const voucherRecord = {
+                id: voucherId,
+                date: dateStr,
+                time: timeStr,
+                customerId: customer.id,
+                customerName: customer.name,
+                customerTier: customer.tier,
+                staffName: staff.name,
+                paymentMethod: selectedPaymentMethod,
+                items: validItems,
+                subtotal,
+                discountPercent: discountObj.percent,
+                discountLabel: discountObj.label,
+                discountAmount: discountAmt,
+                netTotal
+            };
+
+            vouchers.unshift(voucherRecord);
+            persistAll();
+
+            resetServiceNoteRows();
+            renderCustomers();
+            renderStaff();
+            renderDailyRevenue();
+
+            openReceiptModal(voucherRecord);
+            showToast(`ဘောင်ချာ ${voucherId} သိမ်းဆည်းပြီးပါပြီ — Save to Photo နှိပ်နိုင်ပါပြီ`);
+        }
+
+        function openReceiptModal(voucher) {
+            activeVoucherIdForExport = voucher.id;
+
+            document.getElementById('rcpt-id').textContent = `#${voucher.id}`;
+            document.getElementById('rcpt-datetime').textContent = `${voucher.date} ${voucher.time}`;
+            document.getElementById('rcpt-customer').textContent = `${voucher.customerName} [${voucher.customerTier}]`;
+            document.getElementById('rcpt-staff').textContent = voucher.staffName;
+            document.getElementById('rcpt-payment').textContent = voucher.paymentMethod || 'Cash';
+
+            const tbody = document.getElementById('rcpt-items-body');
+            tbody.innerHTML = voucher.items.map(item => `
+                <tr>
+                    <td class="py-2 font-bold text-gray-800 whitespace-pre-line">${item.note}</td>
+                    <td class="num-font py-2 text-right font-bold text-gray-900 align-top">${Number(item.amount).toLocaleString()} Ks</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('rcpt-subtotal').textContent = `${voucher.subtotal.toLocaleString()} Ks`;
+            document.getElementById('rcpt-discount-label').textContent = `${voucher.discountLabel}:`;
+            document.getElementById('rcpt-discount-amt').textContent = `- ${voucher.discountAmount.toLocaleString()} Ks`;
+            document.getElementById('rcpt-net-total').textContent = `${voucher.netTotal.toLocaleString()} Ks`;
+
+            document.getElementById('fallback-photo-box').classList.add('hidden');
+            document.getElementById('fallback-photo-img').src = '';
+
+            document.getElementById('voucher-modal').classList.remove('hidden');
+        }
+
+        function closeVoucherModal() {
+            document.getElementById('voucher-modal').classList.add('hidden');
+        }
+
+        function openVoucherById(id) {
+            const v = vouchers.find(item => item.id === id);
+            if (v) openReceiptModal(v);
+        }
+
+        // =========================================================
+        // SAVE TO PHOTO (PNG DOWNLOAD) & SHARE PHOTO (WEB SHARE API)
+        // =========================================================
+        async function captureVoucherCanvas() {
+            const receiptEl = document.getElementById('voucher-capture-card');
+            return await html2canvas(receiptEl, {
+                scale: 2,
+                backgroundColor: '#ffffff',
+                useCORS: true,
+                logging: false
+            });
+        }
+
+        async function saveVoucherToPhoto() {
+            const btn = document.getElementById('btn-save-photo');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<span>ပုံထုတ်နေပါသည်... (Generating PNG)</span>`;
+
+            try {
+                const canvas = await captureVoucherCanvas();
+                const dataUrl = canvas.toDataURL('image/png');
+                const cleanId = String(activeVoucherIdForExport).replace(/^#/, '');
+                const filename = `Tiana-Voucher-${cleanId}.png`;
+
+                const fallbackBox = document.getElementById('fallback-photo-box');
+                const fallbackImg = document.getElementById('fallback-photo-img');
+                fallbackImg.src = dataUrl;
+                fallbackBox.classList.remove('hidden');
+
+                const link = document.createElement('a');
+                link.download = filename;
+                link.href = dataUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                showToast(`ဘောင်ချာပုံ (${filename}) သိမ်းဆည်းပြီးပါပြီ`);
+            } catch (err) {
+                console.error(err);
+                showToast('ပုံထုတ်ရာတွင် အခက်အခဲရှိပါသည် ထပ်မံကြိုးစားပါ', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        async function shareVoucherPhoto() {
+            const btn = document.getElementById('btn-share-photo');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<span>ပြင်ဆင်နေသည်...</span>`;
+
+            try {
+                const canvas = await captureVoucherCanvas();
+                const dataUrl = canvas.toDataURL('image/png');
+                const cleanId = String(activeVoucherIdForExport).replace(/^#/, '');
+                const filename = `Tiana-Voucher-${cleanId}.png`;
+
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                const file = new File([blob], filename, { type: 'image/png' });
+
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: `Tiana CIP Voucher #${cleanId}`,
+                        text: `Tiana CIP ငွေရှင်းပြေစာ #${cleanId}`
+                    });
+                    showToast('ဘောင်ချာပုံ ပေးပို့/သိမ်းဆည်းပြီးပါပြီ');
+                } else {
+                    const fallbackBox = document.getElementById('fallback-photo-box');
+                    const fallbackImg = document.getElementById('fallback-photo-img');
+                    fallbackImg.src = dataUrl;
+                    fallbackBox.classList.remove('hidden');
+
+                    const link = document.createElement('a');
+                    link.download = filename;
+                    link.href = dataUrl;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+
+                    showToast('ပုံအဖြစ် Download ပြုလုပ်ပေးပြီးပါပြီ');
+                }
+            } catch (err) {
+                if (err && err.name !== 'AbortError') {
+                    console.error(err);
+                    showToast('Share ပြုလုပ်၍မရပါ Save to Photo ကို အသုံးပြုပါ', 'error');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        // =========================================================
+        // DAY-BY-DAY SEPARATED DAILY INCOME RECORDS
+        // =========================================================
+        function clearRevenueFilter() {
+            document.getElementById('revenue-date-filter').value = '';
+            renderDailyRevenue();
+        }
+
+        function getDayBadgeInfo(dateStr) {
+            const myDays = ['တနင်္ဂနွေနေ့', 'တနင်္လာနေ့', 'အင်္ဂါနေ့', 'ဗုဒ္ဓဟူးနေ့', 'ကြာသပတေးနေ့', 'သောကြာနေ့', 'စနေနေ့'];
+            const d = new Date(dateStr + 'T00:00:00');
+            const dayName = myDays[d.getDay()] || '';
+            const todayStr = getLocalDateStr(0);
+            const yesterdayStr = getLocalDateStr(-1);
+            let tag = '';
+            if (dateStr === todayStr) tag = 'ယနေ့ (Today)';
+            else if (dateStr === yesterdayStr) tag = 'မနေ့က (Yesterday)';
+            return { dayName, tag };
+        }
+
+        function renderDailyRevenue() {
+            const container = document.getElementById('daily-revenue-container');
+            const filterDate = document.getElementById('revenue-date-filter').value;
+
+            const filtered = filterDate
+                ? vouchers.filter(v => v.date === filterDate)
+                : vouchers;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl p-10 text-center border border-rose-100 text-gray-500 font-bold">
+                        ရွေးချယ်ထားသော ရက်စွဲအတွက် ဝင်ငွေမှတ်တမ်း မရှိသေးပါ
+                    </div>
+                `;
+                return;
+            }
+
+            const groupedByDate = {};
+            filtered.forEach(v => {
+                if (!groupedByDate[v.date]) {
+                    groupedByDate[v.date] = [];
+                }
+                groupedByDate[v.date].push(v);
+            });
+
+            const sortedDates = Object.keys(groupedByDate).sort((a, b) => b.localeCompare(a));
+
+            container.innerHTML = sortedDates.map(dateKey => {
+                const dayVouchers = groupedByDate[dateKey];
+                const dailyKbzPay = dayVouchers
+                    .filter(v => v.paymentMethod === 'KBZ Pay')
+                    .reduce((sum, v) => sum + v.netTotal, 0);
+                const dailyCash = dayVouchers
+                    .filter(v => v.paymentMethod === 'Cash')
+                    .reduce((sum, v) => sum + v.netTotal, 0);
+                const dailyNetRevenue = dayVouchers.reduce((sum, v) => sum + v.netTotal, 0);
+                const info = getDayBadgeInfo(dateKey);
+
+                return `
+                    <article class="bg-white rounded-3xl shadow-md border-2 border-rose-200 overflow-hidden">
+                        <!-- Day Summary Header -->
+                        <div class="bg-gradient-to-r from-rose-950 via-rose-900 to-pink-900 text-white px-5 py-4 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div class="flex items-center gap-3.5">
+                                <div class="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex flex-col items-center justify-center shrink-0">
+                                    <span class="num-font text-[11px] font-bold text-rose-200">${dateKey.slice(5, 7)}လ</span>
+                                    <span class="num-font text-lg font-extrabold leading-none">${dateKey.slice(8, 10)}</span>
+                                </div>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="num-font text-lg sm:text-xl font-extrabold">${dateKey}</h3>
+                                        ${info.tag ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-amber-950 text-xs font-extrabold">${info.tag}</span>` : ''}
+                                    </div>
+                                    <p class="text-xs sm:text-sm text-rose-200 font-bold">${info.dayName} • ဘောင်ချာ (${dayVouchers.length}) စောင်</p>
+                                </div>
+                            </div>
+
+                            <!-- Day Revenue Totals Breakdown -->
+                            <div class="grid grid-cols-3 gap-2 sm:gap-3 bg-white/10 border border-white/20 rounded-2xl p-3">
+                                <div class="px-2">
+                                    <div class="text-[11px] font-bold text-sky-200">KBZ Pay စုစုပေါင်း</div>
+                                    <div class="num-font text-xs sm:text-sm font-extrabold text-sky-300">${dailyKbzPay.toLocaleString()} Ks</div>
+                                </div>
+                                <div class="px-2 border-l border-white/15">
+                                    <div class="text-[11px] font-bold text-emerald-200">Cash စုစုပေါင်း</div>
+                                    <div class="num-font text-xs sm:text-sm font-extrabold text-emerald-300">${dailyCash.toLocaleString()} Ks</div>
+                                </div>
+                                <div class="px-2 border-l border-white/15">
+                                    <div class="text-[11px] font-bold text-amber-200">တစ်ရက်စာ စုစုပေါင်းဝင်ငွေ</div>
+                                    <div class="num-font text-sm sm:text-lg font-extrabold text-amber-300">${dailyNetRevenue.toLocaleString()} Ks</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Vouchers List for This Specific Calendar Date -->
+                        <div class="divide-y divide-gray-100">
+                            ${dayVouchers.map(v => {
+                                const isKbz = v.paymentMethod === 'KBZ Pay';
+                                return `
+                                <div class="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-rose-50/40 transition-colors">
+                                    <div class="space-y-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="num-font px-2.5 py-0.5 rounded-lg bg-gray-100 text-gray-900 text-xs font-extrabold">#${v.id}</span>
+                                            <span class="num-font text-xs font-bold text-gray-500">${v.time}</span>
+                                            <span class="font-extrabold text-base text-gray-900">${v.customerName}</span>
+                                            <span class="px-2 py-0.5 rounded-md text-xs font-extrabold ${v.customerTier === 'VIP' ? 'bg-amber-100 text-amber-900' : (v.customerTier === 'Member' ? 'bg-rose-100 text-rose-900' : 'bg-gray-100 text-gray-700')}">${v.customerTier}</span>
+                                            <span class="num-font px-2.5 py-0.5 rounded-md text-xs font-extrabold ${isKbz ? 'bg-blue-100 text-blue-900' : 'bg-emerald-100 text-emerald-900'}">${v.paymentMethod || 'Cash'}</span>
+                                        </div>
+                                        <div class="text-xs text-gray-700 font-bold">
+                                            Staff: <span class="text-rose-800">${v.staffName}</span> • 
+                                            Service Note: <span class="text-gray-900">${v.items.map(i => i.note).join(' | ')}</span>
+                                        </div>
+                                        <div class="text-xs font-bold text-emerald-700">
+                                            ${v.discountLabel} (-${v.discountAmount.toLocaleString()} Ks)
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100">
+                                        <div class="text-left sm:text-right">
+                                            <div class="num-font text-xs text-gray-400 line-through">${v.subtotal.toLocaleString()} Ks</div>
+                                            <div class="num-font text-lg font-extrabold text-rose-900">${v.netTotal.toLocaleString()} Ks</div>
+                                        </div>
+                                        <button type="button" onclick='openVoucherById("${v.id}")' class="btn-tactile px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-900 font-bold text-xs flex items-center gap-1.5 shrink-0">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                            <span>Save Photo</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                            }).join('')}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // =========================================================
+        // CUSTOMER MANAGEMENT & TWO-STEP DELETE CONFIRMATION
+        // =========================================================
+        function setCustomerTierFilter(tier) {
+            customerFilter = tier;
+            ['ALL', 'Member', 'VIP'].forEach(t => {
+                const btn = document.getElementById(`filter-tier-${t}`);
+                if (t === tier) {
+                    btn.classList.remove('bg-gray-100', 'text-gray-700');
+                    btn.classList.add('bg-rose-800', 'text-white');
+                } else {
+                    btn.classList.remove('bg-rose-800', 'text-white');
+                    btn.classList.add('bg-gray-100', 'text-gray-700');
+                }
+            });
+            renderCustomers();
+        }
+
+        function renderCustomers() {
+            const grid = document.getElementById('customers-list-grid');
+            const query = document.getElementById('customer-search-box').value.trim().toLowerCase();
+            const currentYear = new Date().getFullYear();
+
+            const filtered = customers.filter(c => {
+                const matchTier = customerFilter === 'ALL' || c.tier === customerFilter;
+                const matchQuery = c.name.toLowerCase().includes(query) || c.phone.includes(query);
+                return matchTier && matchQuery;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-white rounded-3xl p-8 text-center text-gray-500 font-bold border border-rose-100">ရှာဖွေထားသော Customer မတွေ့ပါ</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(c => {
+                const isVIP = c.tier === 'VIP';
+                const usedThisYear = Number(c.birthdayDiscountUsedYear) === currentYear;
+
+                return `
+                    <div class="bg-white rounded-3xl shadow-sm border ${isVIP ? 'border-amber-300' : 'border-rose-100'} p-5 flex flex-col justify-between gap-4">
+                        <div class="space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <h3 class="text-lg font-extrabold text-gray-900">${c.name}</h3>
+                                    <p class="num-font text-sm font-bold text-gray-600">${c.phone}</p>
+                                </div>
+                                <span class="px-3 py-1 rounded-xl text-xs font-extrabold ${isVIP ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-rose-100 text-rose-900 border border-rose-200'}">
+                                    ${isVIP ? '👑 VIP (15%)' : 'Member (10%)'}
+                                </span>
+                            </div>
+
+                            <div class="p-3 rounded-2xl bg-gray-50 border border-gray-100 space-y-1.5 text-xs font-bold">
+                                <div class="flex justify-between">
+                                    <span class="text-gray-500">မွေးလ (Birth Month):</span>
+                                    <span class="text-gray-900">${MONTHS_MY[c.birthMonth]}</span>
+                                </div>
+                                ${isVIP ? `
+                                    <div class="flex justify-between items-center pt-1 border-t border-gray-200/70">
+                                        <span class="text-gray-500">မွေးလ 20% (${currentYear}):</span>
+                                        <span class="px-2 py-0.5 rounded-md ${usedThisYear ? 'bg-gray-200 text-gray-700' : 'bg-emerald-100 text-emerald-800'}">
+                                            ${usedThisYear ? 'မွေးလ 20% သုံးပြီး' : 'မွေးလ 20% ရရှိနိုင်သည်'}
+                                        </span>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="space-y-2 pt-1">
+                            <button type="button" onclick="selectCustomerForPOS('${c.id}')" class="btn-tactile w-full py-2.5 px-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-sm shadow-xs">
+                                ဘောင်ချာဖွင့်မည်
+                            </button>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="openCustomerModal('${c.id}')" class="btn-tactile py-2.5 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs border border-gray-200">
+                                    ပြင်ဆင်ရန်
+                                </button>
+                                <button type="button" onclick="openTwoStepDeleteModal('${c.id}')" class="btn-tactile py-2.5 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-extrabold text-xs border border-red-200 flex items-center justify-center gap-1">
+                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                    <span>ဖျက်ရန်</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- Two-Step Customer Delete Modal Logic ---
+        function openTwoStepDeleteModal(custId) {
+            const c = customers.find(item => item.id === custId);
+            if (!c) return;
+
+            pendingDeleteCustomerId = custId;
+
+            const isVIP = c.tier === 'VIP';
+            document.getElementById('delete-target-summary').innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-extrabold text-base text-gray-900">${c.name}</span>
+                    <span class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold ${isVIP ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-rose-100 text-rose-900 border border-rose-200'}">
+                        ${isVIP ? '👑 VIP' : 'Member'}
+                    </span>
+                </div>
+                <div class="num-font text-xs font-bold text-gray-600">ဖုန်းနံပါတ်: ${c.phone} • မွေးလ: ${MONTHS_MY[c.birthMonth]}</div>
+            `;
+
+            const stepPill = document.getElementById('delete-step-pill');
+            stepPill.textContent = 'အဆင့် ၁ / ၂';
+            stepPill.className = 'px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold';
+
+            document.getElementById('delete-step-1-panel').classList.remove('hidden');
+            document.getElementById('delete-step-2-panel').classList.add('hidden');
+
+            const checkbox = document.getElementById('delete-final-checkbox');
+            checkbox.checked = false;
+            document.getElementById('btn-confirm-final-delete').disabled = true;
+
+            document.getElementById('two-step-delete-modal').classList.remove('hidden');
+        }
+
+        function advanceToDeleteStep2() {
+            const stepPill = document.getElementById('delete-step-pill');
+            stepPill.textContent = 'အဆင့် ၂ / ၂';
+            stepPill.className = 'px-3 py-1 rounded-full bg-red-100 text-red-800 text-xs font-extrabold';
+
+            document.getElementById('delete-step-1-panel').classList.add('hidden');
+            document.getElementById('delete-step-2-panel').classList.remove('hidden');
+
+            const checkbox = document.getElementById('delete-final-checkbox');
+            checkbox.checked = false;
+            document.getElementById('btn-confirm-final-delete').disabled = true;
+        }
+
+        function toggleFinalDeleteButton() {
+            const isChecked = document.getElementById('delete-final-checkbox').checked;
+            document.getElementById('btn-confirm-final-delete').disabled = !isChecked;
+        }
+
+        function closeTwoStepDeleteModal() {
+            pendingDeleteCustomerId = null;
+            document.getElementById('two-step-delete-modal').classList.add('hidden');
+        }
+
+        function executeFinalCustomerDelete() {
+            const isChecked = document.getElementById('delete-final-checkbox').checked;
+            if (!isChecked || !pendingDeleteCustomerId) return;
+
+            const targetIndex = customers.findIndex(c => c.id === pendingDeleteCustomerId);
+            if (targetIndex !== -1) {
+                const deletedName = customers[targetIndex].name;
+                customers.splice(targetIndex, 1);
+                persistAll();
+                renderCustomers();
+                refreshPOSControls();
+                showToast(`Customer "${deletedName}" ကို စာရင်းမှ အပြီးတိုင် ဖျက်ပစ်ပြီးပါပြီ`);
+            }
+            closeTwoStepDeleteModal();
+        }
+
+        function selectCustomerForPOS(custId) {
+            switchTab('pos');
+            document.getElementById('pos-customer-filter').value = '';
+            refreshPOSControls();
+            const select = document.getElementById('pos-customer-select');
+            select.value = custId;
+            recalculatePOS();
+            showToast('ဘောင်ချာဖွင့်ရန် Customer ရွေးချယ်ပြီးပါပြီ');
+        }
+
+        function updateModalTierHint() {
+            const tier = document.querySelector('input[name="modal-customer-tier"]:checked').value;
+            const hint = document.getElementById('modal-vip-hint');
+            if (tier === 'VIP') hint.classList.remove('hidden');
+            else hint.classList.add('hidden');
+        }
+
+        function openCustomerModal(custId = null) {
+            const modal = document.getElementById('customer-modal');
+            const heading = document.getElementById('customer-modal-heading');
+            const idEl = document.getElementById('modal-customer-id');
+            const nameEl = document.getElementById('modal-customer-name');
+            const phoneEl = document.getElementById('modal-customer-phone');
+            const birthEl = document.getElementById('modal-customer-birthmonth');
+
+            if (custId) {
+                const c = customers.find(item => item.id === custId);
+                heading.textContent = 'Customer အချက်အလက် ပြင်ဆင်ရန်';
+                idEl.value = c.id;
+                nameEl.value = c.name;
+                phoneEl.value = c.phone;
+                birthEl.value = c.birthMonth;
+                document.querySelector(`input[name="modal-customer-tier"][value="${c.tier}"]`).checked = true;
+            } else {
+                heading.textContent = 'Customer အသစ်ထည့်ရန်';
+                idEl.value = '';
+                nameEl.value = '';
+                phoneEl.value = '';
+                birthEl.value = String(new Date().getMonth() + 1);
+                document.querySelector('input[name="modal-customer-tier"][value="Member"]').checked = true;
+            }
+
+            updateModalTierHint();
+            modal.classList.remove('hidden');
+        }
+
+        function closeCustomerModal() {
+            document.getElementById('customer-modal').classList.add('hidden');
+        }
+
+        function saveCustomerForm() {
+            const id = document.getElementById('modal-customer-id').value;
+            const name = document.getElementById('modal-customer-name').value.trim();
+            const phone = document.getElementById('modal-customer-phone').value.trim();
+            const tier = document.querySelector('input[name="modal-customer-tier"]:checked').value;
+            const birthMonth = Number(document.getElementById('modal-customer-birthmonth').value);
+
+            if (!name) {
+                showToast('Customer အမည် ရိုက်ထည့်ပါ', 'error');
+                return;
+            }
+            if (!phone) {
+                showToast('ဖုန်းနံပါတ် ရိုက်ထည့်ပါ', 'error');
+                return;
+            }
+
+            if (id) {
+                const target = customers.find(c => c.id === id);
+                target.name = name;
+                target.phone = phone;
+                target.tier = tier;
+                target.birthMonth = birthMonth;
+                showToast('Customer အချက်အလက် ပြင်ဆင်ပြီးပါပြီ');
+            } else {
+                customers.unshift({
+                    id: 'cust-' + Date.now(),
+                    name,
+                    phone,
+                    tier,
+                    birthMonth,
+                    birthdayDiscountUsedYear: null
+                });
+                showToast('Customer အသစ် ထည့်သွင်းပြီးပါပြီ');
+            }
+
+            persistAll();
+            closeCustomerModal();
+            renderCustomers();
+            refreshPOSControls();
+        }
+
+        // =========================================================
+        // STAFF MANAGEMENT
+        // =========================================================
+        function addNewStaff() {
+            const nameEl = document.getElementById('staff-name-input');
+            const roleEl = document.getElementById('staff-role-input');
+            const name = nameEl.value.trim();
+            const role = roleEl.value.trim() || 'Staff';
+
+            if (!name) {
+                showToast('Staff အမည် ရိုက်ထည့်ပါ', 'error');
+                return;
+            }
+
+            const newStaff = {
+                id: 'staff-' + Date.now(),
+                name,
+                role
+            };
+            staffList.push(newStaff);
+            if (!selectedStaffId) {
+                selectedStaffId = newStaff.id;
+            }
+
+            nameEl.value = '';
+            roleEl.value = '';
+            persistAll();
+            renderStaff();
+            refreshPOSControls();
+            showToast(`Staff "${name}" ထည့်သွင်းပြီးပါပြီ`);
+        }
+
+        function removeStaffMember(staffId) {
+            const idx = staffList.findIndex(s => s.id === staffId);
+            if (idx === -1) return;
+            const removedName = staffList[idx].name;
+            staffList.splice(idx, 1);
+            if (selectedStaffId === staffId) {
+                selectedStaffId = staffList.length > 0 ? staffList[0].id : '';
+            }
+            persistAll();
+            renderStaff();
+            refreshPOSControls();
+            showToast(`Staff "${removedName}" ကို စာရင်းမှ ဖယ်ရှားပြီးပါပြီ`);
+        }
+
+        function renderStaff() {
+            const grid = document.getElementById('staff-cards-grid');
+            grid.innerHTML = staffList.map(s => {
+                const count = vouchers.filter(v => v.staffName === s.name).length;
+                return `
+                    <div class="p-4 rounded-2xl bg-white border border-rose-100 shadow-2xs flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-800 font-extrabold text-lg flex items-center justify-center shrink-0">
+                                ${s.name.charAt(0)}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="font-extrabold text-base text-gray-900 truncate">${s.name}</div>
+                                <div class="text-xs font-bold text-gray-500 truncate">${s.role}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="num-font px-2.5 py-1 rounded-xl bg-rose-50 text-rose-800 text-xs font-extrabold border border-rose-200">
+                                ဘောင်ချာ ${count} ခု
+                            </span>
+                            <button type="button" onclick="removeStaffMember('${s.id}')" title="Staff ဖယ်ရှားရန်" class="btn-tactile w-11 h-11 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 flex items-center justify-center font-bold text-sm">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Initialize App on Page Load
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
